@@ -29,6 +29,20 @@ pub fn default_db() -> PathBuf {
     resolve_db(None)
 }
 
+/// Seed the Northwind Traders hiring demo dataset into `path` if no requisitions
+/// exist yet. Safe to call repeatedly (idempotent).
+pub fn seed_demo_at(path: &std::path::Path) -> Result<usize, String> {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let store = HireStore::open(path).map_err(|e| e.to_string())?;
+    let existing = store.list_reqs().map_err(|e| e.to_string())?;
+    if !existing.is_empty() {
+        return Ok(0);
+    }
+    store.seed_northwind_demo().map_err(|e| e.to_string())
+}
+
 fn resolve_bus() -> Option<Bus> {
     if let Ok(dir) = std::env::var("CRAFT_BUS_DIR") {
         return Some(Bus::new(PathBuf::from(dir)));
@@ -468,32 +482,31 @@ impl HireApp {
             kpi(ui, "Hired", self.stats.hired_count);
         });
         ui.separator();
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.set_min_width(560.0);
+        ui.columns(2, |cols| {
+            cols[0].vertical(|ui| {
                 ui.heading(bookend::t(self.lang_de, "Neue Stelle", "New requisition"));
-                ui.horizontal(|ui| {
-                    field(ui, "Id", &mut self.req_id, 80.0);
-                    field(ui, "Title", &mut self.req_title, 140.0);
-                    field(ui, "Department", &mut self.req_dept, 100.0);
+                ui.horizontal_wrapped(|ui| {
+                    field(ui, "Id", &mut self.req_id, 72.0);
+                    field(ui, "Title", &mut self.req_title, 130.0);
+                    field(ui, "Department", &mut self.req_dept, 90.0);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     field(ui, "Headcount", &mut self.req_headcount, 40.0);
-                    field(ui, "Min EUR", &mut self.req_min, 70.0);
-                    field(ui, "Max EUR", &mut self.req_max, 70.0);
+                    field(ui, "Min EUR", &mut self.req_min, 64.0);
+                    field(ui, "Max EUR", &mut self.req_max, 64.0);
                     if ui.button("Open requisition").clicked() {
                         self.create_req();
                     }
                 });
                 ui.add_space(4.0);
                 ui.heading(bookend::t(self.lang_de, "Neuer Bewerber", "New candidate"));
-                ui.horizontal(|ui| {
-                    field(ui, "Id", &mut self.cand_id, 80.0);
-                    field(ui, "Req", &mut self.cand_req, 80.0);
-                    field(ui, "Name", &mut self.cand_name, 140.0);
-                    field(ui, "Email", &mut self.cand_email, 150.0);
+                ui.horizontal_wrapped(|ui| {
+                    field(ui, "Id", &mut self.cand_id, 72.0);
+                    field(ui, "Req", &mut self.cand_req, 72.0);
+                    field(ui, "Name", &mut self.cand_name, 120.0);
+                    field(ui, "Email", &mut self.cand_email, 130.0);
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if ui.button("Add candidate").clicked() {
                         self.create_candidate();
                     }
@@ -506,12 +519,12 @@ impl HireApp {
                 if self.candidates.is_empty() {
                     ui.label("No candidates yet. Add one, or load the Northwind Traders desk.");
                 }
-                egui::ScrollArea::vertical()
+                egui::ScrollArea::both()
                     .max_height(240.0)
                     .show(ui, |ui| {
                         egui::Grid::new("cand_grid")
                             .striped(true)
-                            .min_col_width(70.0)
+                            .min_col_width(64.0)
                             .show(ui, |ui| {
                                 ui.label(RichText::new("Id").strong());
                                 ui.label(RichText::new("Name").strong());
@@ -550,9 +563,7 @@ impl HireApp {
                     ));
                 }
             });
-            ui.separator();
-            ui.vertical(|ui| {
-                ui.set_min_width(420.0);
+            cols[1].vertical(|ui| {
                 self.paint_detail(ui);
             });
         });
