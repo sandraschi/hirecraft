@@ -7,6 +7,10 @@ authors.workspace = true
 repository.workspace = true
 description = "Native egui desktop application for HireCraft"
 
+[lib]
+name = "hirecraft_app"
+path = "src/lib.rs"
+
 [[bin]]
 name = "hirecraft-app"
 path = "src/main.rs"
