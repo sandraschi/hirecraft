@@ -5,7 +5,8 @@
 use craft_biz::bus::Bus;
 use craft_biz_ui::bookend::{self, Bar, Spec};
 use craft_biz_ui::menu::Item;
-use craft_biz_ui::theme::{self, tokens};
+use craft_biz_ui::theme::{self, tokens, Tone};
+use craft_biz_ui::widgets;
 use eframe::egui::{self, RichText};
 use hirecraft_core::*;
 use std::path::PathBuf;
@@ -102,6 +103,8 @@ pub struct HireCraftApp {
     sc_rec: String,
     sc_notes: String,
     salary: String,
+    show_kanban: bool,
+    show_forms: bool,
 }
 
 type HireApp = HireCraftApp;
@@ -157,6 +160,8 @@ impl HireCraftApp {
             sc_rec: "hire".into(),
             sc_notes: String::new(),
             salary: "42000".into(),
+            show_kanban: true,
+            show_forms: false,
         };
         app.refresh();
         app
@@ -178,7 +183,10 @@ impl HireCraftApp {
                     bookend::t(self.lang_de, "Northwind-Demo laden", "Load Northwind demo"),
                     "app.demo",
                 ),
-                Item::action(bookend::t(self.lang_de, "Aktualisieren", "Refresh"), "app.refresh"),
+                Item::action(
+                    bookend::t(self.lang_de, "Aktualisieren", "Refresh"),
+                    "app.refresh",
+                ),
             ],
             view: Vec::new(),
             middle: Vec::new(),
@@ -208,6 +216,9 @@ impl HireCraftApp {
         self.reqs = store.list_reqs().unwrap_or_default();
         self.candidates = store.list_candidates(None).unwrap_or_default();
         self.stats = store.stats().unwrap_or_else(|_| empty_stats());
+        if self.selected.is_none() {
+            self.selected = self.candidates.first().map(|c| c.id.clone());
+        }
     }
 
     fn load_demo(&mut self) {
@@ -397,20 +408,20 @@ impl HireCraftApp {
         });
         ui.separator();
         ui.label(RichText::new("Scorecard (1 to 5)").strong());
-        ui.horizontal(|ui| {
-            field(ui, "Interviewer", &mut self.sc_who, 110.0);
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "Interviewer", &mut self.sc_who, 100.0);
             field(ui, "Tech", &mut self.sc_tech, 28.0);
             field(ui, "Culture", &mut self.sc_culture, 28.0);
         });
-        ui.horizontal(|ui| {
-            field(ui, "Recommendation", &mut self.sc_rec, 90.0);
-            field(ui, "Notes", &mut self.sc_notes, 140.0);
+        ui.horizontal_wrapped(|ui| {
+            field(ui, "Recommendation", &mut self.sc_rec, 84.0);
+            field(ui, "Notes", &mut self.sc_notes, 130.0);
             if ui.button("Save scorecard").clicked() {
                 self.add_scorecard();
             }
         });
         ui.separator();
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             field(ui, "Salary EUR", &mut self.salary, 80.0);
             if ui.button("Hire").clicked() {
                 self.hire();
@@ -470,101 +481,201 @@ impl HireApp {
             ui.label(RichText::new(&self.notice).color(accent));
         }
         ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            kpi(ui, "Open reqs", self.stats.open_reqs);
+        ui.horizontal_wrapped(|ui| {
+            widgets::kpi(
+                ui,
+                "Open Reqs",
+                &self.stats.open_reqs.to_string(),
+                Some(("Active roles", Tone::Info)),
+            );
+            widgets::kpi(
+                ui,
+                "Pipeline",
+                &self.stats.total_candidates.to_string(),
+                Some(("Total candidates", Tone::Info)),
+            );
+            widgets::kpi(
+                ui,
+                "Interviewing",
+                &self.stats.interviewing_count.to_string(),
+                Some(("In review", Tone::Warn)),
+            );
+            widgets::kpi(
+                ui,
+                "Offers",
+                &self.stats.offer_count.to_string(),
+                Some(("Pending sign", Tone::Ok)),
+            );
+            widgets::kpi(
+                ui,
+                "Hired",
+                &self.stats.hired_count.to_string(),
+                Some(("Onboarded", Tone::Ok)),
+            );
+        });
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(self.show_kanban, "Pipeline Board").clicked() {
+                self.show_kanban = true;
+            }
+            if ui.selectable_label(!self.show_kanban, "Candidates Table").clicked() {
+                self.show_kanban = false;
+            }
             ui.separator();
-            kpi(ui, "Pipeline", self.stats.total_candidates);
-            ui.separator();
-            kpi(ui, "Interviewing", self.stats.interviewing_count);
-            ui.separator();
-            kpi(ui, "Offers", self.stats.offer_count);
-            ui.separator();
-            kpi(ui, "Hired", self.stats.hired_count);
+            if ui.selectable_label(self.show_forms, "+ New Req / Candidate").clicked() {
+                self.show_forms = !self.show_forms;
+            }
+            if ui.button("Load Northwind demo").clicked() {
+                self.load_demo();
+            }
         });
         ui.separator();
         ui.columns(2, |cols| {
             cols[0].vertical(|ui| {
-                ui.heading(bookend::t(self.lang_de, "Neue Stelle", "New requisition"));
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Id", &mut self.req_id, 72.0);
-                    field(ui, "Title", &mut self.req_title, 130.0);
-                    field(ui, "Department", &mut self.req_dept, 90.0);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Headcount", &mut self.req_headcount, 40.0);
-                    field(ui, "Min EUR", &mut self.req_min, 64.0);
-                    field(ui, "Max EUR", &mut self.req_max, 64.0);
-                    if ui.button("Open requisition").clicked() {
-                        self.create_req();
-                    }
-                });
-                ui.add_space(4.0);
-                ui.heading(bookend::t(self.lang_de, "Neuer Bewerber", "New candidate"));
-                ui.horizontal_wrapped(|ui| {
-                    field(ui, "Id", &mut self.cand_id, 72.0);
-                    field(ui, "Req", &mut self.cand_req, 72.0);
-                    field(ui, "Name", &mut self.cand_name, 120.0);
-                    field(ui, "Email", &mut self.cand_email, 130.0);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    if ui.button("Add candidate").clicked() {
-                        self.create_candidate();
-                    }
-                    if ui.button("Load Northwind demo").clicked() {
-                        self.load_demo();
-                    }
-                });
-                ui.add_space(6.0);
-                ui.heading(bookend::t(self.lang_de, "Bewerber", "Candidates"));
-                if self.candidates.is_empty() {
-                    ui.label("No candidates yet. Add one, or load the Northwind Traders desk.");
+                if self.show_forms || self.candidates.is_empty() {
+                    widgets::card(ui, |ui| {
+                        ui.heading(bookend::t(self.lang_de, "Neue Stelle", "New requisition"));
+                        ui.horizontal_wrapped(|ui| {
+                            field(ui, "Id", &mut self.req_id, 72.0);
+                            field(ui, "Title", &mut self.req_title, 130.0);
+                            field(ui, "Department", &mut self.req_dept, 90.0);
+                        });
+                        ui.horizontal_wrapped(|ui| {
+                            field(ui, "Headcount", &mut self.req_headcount, 40.0);
+                            field(ui, "Min EUR", &mut self.req_min, 64.0);
+                            field(ui, "Max EUR", &mut self.req_max, 64.0);
+                            if ui.button("Open requisition").clicked() {
+                                self.create_req();
+                            }
+                        });
+                        ui.add_space(4.0);
+                        ui.heading(bookend::t(self.lang_de, "Neuer Bewerber", "New candidate"));
+                        ui.horizontal_wrapped(|ui| {
+                            field(ui, "Id", &mut self.cand_id, 72.0);
+                            field(ui, "Req", &mut self.cand_req, 72.0);
+                            field(ui, "Name", &mut self.cand_name, 120.0);
+                            field(ui, "Email", &mut self.cand_email, 130.0);
+                        });
+                        if ui.button("Add candidate").clicked() {
+                            self.create_candidate();
+                        }
+                    });
+                    ui.add_space(6.0);
                 }
-                egui::ScrollArea::both()
-                    .max_height(240.0)
-                    .show(ui, |ui| {
-                        egui::Grid::new("cand_grid")
-                            .striped(true)
-                            .min_col_width(64.0)
-                            .show(ui, |ui| {
-                                ui.label(RichText::new("Id").strong());
-                                ui.label(RichText::new("Name").strong());
-                                ui.label(RichText::new("Req").strong());
-                                ui.label(RichText::new("Stage").strong());
-                                ui.label(RichText::new("Score").strong());
-                                ui.label("");
-                                ui.end_row();
-                                let mut pick = None;
-                                for c in &self.candidates {
-                                    ui.label(&c.id);
-                                    ui.label(&c.name);
-                                    ui.label(&c.req_id);
-                                    ui.label(c.stage.as_str());
-                                    ui.label(format!("{:.1}", c.scorecard_avg));
-                                    if ui.button("Open").clicked() {
+
+                if self.candidates.is_empty() {
+                    widgets::empty_state(
+                        ui,
+                        "No Candidates in Pipeline",
+                        "Add a requisition and candidate above, or click 'Load Northwind demo' to inspect the recruiting pipeline.",
+                    );
+                } else if self.show_kanban {
+                    widgets::card(ui, |ui| {
+                        ui.heading(bookend::t(self.lang_de, "Recruiting-Pipeline", "Recruiting Pipeline"));
+                        ui.add_space(4.0);
+                        let stages: &[(&str, CandidateStage, Tone)] = &[
+                            ("Applied", CandidateStage::Applied, Tone::Info),
+                            ("Interview", CandidateStage::Interview, Tone::Warn),
+                            ("Offer", CandidateStage::Offer, Tone::Ok),
+                            ("Hired", CandidateStage::Hired, Tone::Ok),
+                        ];
+                        let mut pick: Option<String> = None;
+                        ui.columns(stages.len(), |cols| {
+                            for (idx, &(title, stage, tone)) in stages.iter().enumerate() {
+                                let col_ui = &mut cols[idx];
+                                let matching: Vec<&Candidate> = self
+                                    .candidates
+                                    .iter()
+                                    .filter(|c| c.stage == stage)
+                                    .collect();
+                                col_ui.horizontal_wrapped(|ui| {
+                                    ui.strong(title);
+                                    widgets::pill(ui, &matching.len().to_string(), tone);
+                                });
+                                col_ui.separator();
+                                for c in matching {
+                                    let is_sel = self.selected.as_deref() == Some(c.id.as_str());
+                                    if col_ui
+                                        .selectable_label(
+                                            is_sel,
+                                            format!("{}\n{} ({:.1})", c.name, c.req_id, c.scorecard_avg),
+                                        )
+                                        .clicked()
+                                    {
                                         pick = Some(c.id.clone());
                                     }
-                                    ui.end_row();
+                                    col_ui.add_space(3.0);
                                 }
-                                if let Some(id) = pick {
-                                    self.selected = Some(id);
-                                }
-                            });
+                            }
+                        });
+                        if let Some(id) = pick {
+                            self.selected = Some(id);
+                        }
                     });
-                ui.heading(bookend::t(self.lang_de, "Offene Stellen", "Open requisitions"));
-                for r in &self.reqs {
-                    ui.label(format!(
-                        "{}  {}  {}  {} seats  {}-{} EUR",
-                        r.id,
-                        r.title,
-                        r.department,
-                        r.target_headcount,
-                        r.salary_min_eur,
-                        r.salary_max_eur
-                    ));
+                } else {
+                    widgets::card(ui, |ui| {
+                        ui.heading(bookend::t(self.lang_de, "Bewerber", "Candidates"));
+                        egui::ScrollArea::both().max_height(240.0).show(ui, |ui| {
+                            egui::Grid::new("cand_grid")
+                                .striped(true)
+                                .min_col_width(64.0)
+                                .show(ui, |ui| {
+                                    ui.label(RichText::new("Id").strong());
+                                    ui.label(RichText::new("Name").strong());
+                                    ui.label(RichText::new("Req").strong());
+                                    ui.label(RichText::new("Stage").strong());
+                                    ui.label(RichText::new("Score").strong());
+                                    ui.label("");
+                                    ui.end_row();
+                                    let mut pick = None;
+                                    for c in &self.candidates {
+                                        ui.label(&c.id);
+                                        ui.label(&c.name);
+                                        ui.label(&c.req_id);
+                                        let tone = match c.stage {
+                                            CandidateStage::Hired | CandidateStage::Offer => Tone::Ok,
+                                            CandidateStage::Interview => Tone::Warn,
+                                            CandidateStage::Rejected => Tone::Danger,
+                                            _ => Tone::Info,
+                                        };
+                                        widgets::pill(ui, c.stage.as_str(), tone);
+                                        ui.label(format!("{:.1}", c.scorecard_avg));
+                                        if ui.button("Open").clicked() {
+                                            pick = Some(c.id.clone());
+                                        }
+                                        ui.end_row();
+                                    }
+                                    if let Some(id) = pick {
+                                        self.selected = Some(id);
+                                    }
+                                });
+                        });
+                    });
                 }
+
+                ui.add_space(6.0);
+                widgets::card(ui, |ui| {
+                    ui.heading(bookend::t(
+                        self.lang_de,
+                        "Offene Stellen",
+                        "Open requisitions",
+                    ));
+                    for r in &self.reqs {
+                        ui.horizontal_wrapped(|ui| {
+                            widgets::pill(ui, &r.id, Tone::Info);
+                            ui.label(RichText::new(&r.title).strong());
+                            ui.label(format!(
+                                "{} | {} seats | {}-{} EUR",
+                                r.department, r.target_headcount, r.salary_min_eur, r.salary_max_eur
+                            ));
+                        });
+                    }
+                });
             });
             cols[1].vertical(|ui| {
-                self.paint_detail(ui);
+                widgets::card(ui, |ui| {
+                    self.paint_detail(ui);
+                });
             });
         });
     }
@@ -578,10 +689,6 @@ fn empty_stats() -> HireStats {
         offer_count: 0,
         hired_count: 0,
     }
-}
-
-fn kpi(ui: &mut egui::Ui, name: &str, n: usize) {
-    ui.label(RichText::new(format!("{name}: {n}")).strong());
 }
 
 fn field(ui: &mut egui::Ui, name: &str, value: &mut String, width: f32) {
