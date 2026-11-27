@@ -4,6 +4,7 @@
 
 use craft_biz::bus::Bus;
 use craft_biz_ui::bookend::{self, Bar, Spec};
+use craft_biz_ui::kanban::{self, Board, Card, Column};
 use craft_biz_ui::menu::Item;
 use craft_biz_ui::theme::{self, tokens, Tone};
 use craft_biz_ui::widgets;
@@ -571,45 +572,87 @@ impl HireApp {
                     );
                 } else if self.show_kanban {
                     widgets::card(ui, |ui| {
-                        ui.heading(bookend::t(self.lang_de, "Recruiting-Pipeline", "Recruiting Pipeline"));
+                        ui.heading(bookend::t(
+                            self.lang_de,
+                            "Recruiting-Pipeline",
+                            "Recruiting Pipeline",
+                        ));
                         ui.add_space(4.0);
-                        let stages: &[(&str, CandidateStage, Tone)] = &[
-                            ("Applied", CandidateStage::Applied, Tone::Info),
-                            ("Interview", CandidateStage::Interview, Tone::Warn),
-                            ("Offer", CandidateStage::Offer, Tone::Ok),
-                            ("Hired", CandidateStage::Hired, Tone::Ok),
+                        let columns = vec![
+                            Column::new("applied", "Applied", Tone::Info),
+                            Column::new("screening", "Screening", Tone::Info),
+                            Column::new("interview", "Interview", Tone::Warn),
+                            Column::new("offer", "Offer", Tone::Ok),
+                            Column::new("hired", "Hired", Tone::Ok),
                         ];
-                        let mut pick: Option<String> = None;
-                        ui.columns(stages.len(), |cols| {
-                            for (idx, &(title, stage, tone)) in stages.iter().enumerate() {
-                                let col_ui = &mut cols[idx];
-                                let matching: Vec<&Candidate> = self
-                                    .candidates
-                                    .iter()
-                                    .filter(|c| c.stage == stage)
-                                    .collect();
-                                col_ui.horizontal_wrapped(|ui| {
-                                    ui.strong(title);
-                                    widgets::pill(ui, &matching.len().to_string(), tone);
-                                });
-                                col_ui.separator();
-                                for c in matching {
-                                    let is_sel = self.selected.as_deref() == Some(c.id.as_str());
-                                    if col_ui
-                                        .selectable_label(
-                                            is_sel,
-                                            format!("{}\n{} ({:.1})", c.name, c.req_id, c.scorecard_avg),
-                                        )
-                                        .clicked()
-                                    {
-                                        pick = Some(c.id.clone());
-                                    }
-                                    col_ui.add_space(3.0);
+                        let cards: Vec<Card> = self
+                            .candidates
+                            .iter()
+                            .filter(|c| c.stage != CandidateStage::Rejected)
+                            .map(|c| {
+                                let (col, accent) = match c.stage {
+                                    CandidateStage::Applied => ("applied", Tone::Info),
+                                    CandidateStage::Screening => ("screening", Tone::Info),
+                                    CandidateStage::Interview => ("interview", Tone::Warn),
+                                    CandidateStage::Offer => ("offer", Tone::Ok),
+                                    CandidateStage::Hired => ("hired", Tone::Ok),
+                                    CandidateStage::Rejected => ("applied", Tone::Danger),
+                                };
+                                Card {
+                                    id: c.id.clone(),
+                                    column: col.into(),
+                                    lane: String::new(),
+                                    key: c.req_id.clone(),
+                                    title: c.name.clone(),
+                                    tags: Vec::new(),
+                                    accent,
+                                    badge: Some((format!("{:.1}/5", c.scorecard_avg), accent)),
+                                    assignee: None,
+                                    meta: vec![c.email.clone()],
+                                    blocked: None,
+                                    done: c.stage == CandidateStage::Hired,
                                 }
+                            })
+                            .collect();
+                        let rule = |_c: &Card, to: &str| -> Result<(), String> {
+                            if to == "hired" {
+                                Err("Use the Hire button with salary to trigger the contract/team/asset cascade.".into())
+                            } else {
+                                Ok(())
                             }
-                        });
-                        if let Some(id) = pick {
-                            self.selected = Some(id);
+                        };
+                        let events = {
+                            let r: kanban::Rule = &rule;
+                            Board::new("hirecraft_pipeline", &columns, &cards)
+                                .rule(r)
+                                .add_buttons(false)
+                                .selected(self.selected.as_deref())
+                                .show(ui)
+                        };
+                        for ev in events {
+                            match ev {
+                                kanban::Event::Select(id) | kanban::Event::Open(id) => {
+                                    self.selected = Some(id);
+                                }
+                                kanban::Event::Moved { card, to, from, .. } if to != from => {
+                                    let st = match to.as_str() {
+                                        "applied" => Some(CandidateStage::Applied),
+                                        "screening" => Some(CandidateStage::Screening),
+                                        "interview" => Some(CandidateStage::Interview),
+                                        "offer" => Some(CandidateStage::Offer),
+                                        _ => None,
+                                    };
+                                    if let Some(stage) = st {
+                                        self.selected = Some(card);
+                                        let salary = parse_euros(&self.salary, "salary").ok();
+                                        self.set_stage(stage, salary);
+                                    }
+                                }
+                                kanban::Event::Refused { reason, card, .. } => {
+                                    self.notice = format!("{card}: {reason}");
+                                }
+                                _ => {}
+                            }
                         }
                     });
                 } else {
