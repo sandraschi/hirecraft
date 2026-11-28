@@ -516,14 +516,23 @@ impl HireApp {
         });
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.selectable_label(self.show_kanban, "Pipeline Board").clicked() {
+            if ui
+                .selectable_label(self.show_kanban, "Pipeline Board")
+                .clicked()
+            {
                 self.show_kanban = true;
             }
-            if ui.selectable_label(!self.show_kanban, "Candidates Table").clicked() {
+            if ui
+                .selectable_label(!self.show_kanban, "Candidates Table")
+                .clicked()
+            {
                 self.show_kanban = false;
             }
             ui.separator();
-            if ui.selectable_label(self.show_forms, "+ New Req / Candidate").clicked() {
+            if ui
+                .selectable_label(self.show_forms, "+ New Req / Candidate")
+                .clicked()
+            {
                 self.show_forms = !self.show_forms;
             }
             if ui.button("Load Northwind demo").clicked() {
