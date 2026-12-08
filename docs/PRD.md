@@ -1,5 +1,17 @@
 # HireCraft PRD
 
+## Part 1: What HireCraft Is (For Founders & Friends)
+
+Hiring your first few employees should feel personal and organized, not like digging through sixty scattered emails and PDF resumes to remember who you interviewed last Tuesday and what everyone thought of them.
+
+**HireCraft** is a lightweight, local hiring board for small teams. You open a role, track candidates cleanly through each stage (applied, screen, interview, offer, hired), keep your interview notes in one private place on your own machine, and when someone accepts an offer, hand their details neatly over to your team and onboarding apps.
+
+**What HireCraft deliberately does not do:** It does not scrape LinkedIn, spam applicants with automated rejections, or store personal applicant data on third-party servers. You stay in control of privacy and communication from first hello to signed offer.
+
+---
+
+## Part 2: Engineering & Acceptance Specification
+
 Status 16 November 2026.
 
 ## What it does
