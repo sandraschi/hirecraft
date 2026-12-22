@@ -6,6 +6,7 @@ Changes since v0.1.0.
 
 ## What is new
 
+- Fixed: headings in the standalone window showed as empty boxes, because the window never loaded the shared fonts.
 - Run hiring from the window: a drag-and-drop recruiting board, key figures and a labelled demo desk.
 - Loading the demo data twice no longer creates duplicates.
 - The window follows the English / Deutsch switch.
