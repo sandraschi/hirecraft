@@ -319,7 +319,7 @@ fn run_mcp_server(service: HireService) -> Result<(), Box<dyn std::error::Error>
                     "id": id,
                     "result": {
                         "protocolVersion": negotiate_protocol(req.get("params")),
-                        "serverInfo": { "name": "hirecraft-mcp", "version": "0.1.0" },
+                        "serverInfo": { "name": "hirecraft-mcp", "version": env!("CARGO_PKG_VERSION") },
                         "capabilities": { "tools": {} }
                     }
                 });
