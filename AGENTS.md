@@ -1,4 +1,4 @@
-# HireCraft — AGENTS.md
+# HireCraft - AGENTS.md
 
 Local-first sovereign Applicant Tracking System (ATS), blind scorecard interview pipeline, and employee onboarding engine.
 

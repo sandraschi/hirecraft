@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let Some(cmd) = cli.command else {
         println!(
-            "HireCraft — Local-first ATS & recruiting pipeline engine. Use --help for subcommands."
+            "HireCraft - Local-first ATS & recruiting pipeline engine. Use --help for subcommands."
         );
         return Ok(());
     };

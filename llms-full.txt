@@ -1,4 +1,4 @@
-# HireCraft — Full Technical & LLM Reference
+# HireCraft - Full Technical & LLM Reference
 
 ## Architecture Overview
 
