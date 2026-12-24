@@ -254,20 +254,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn print_tools_catalog() {
-    let catalog = json!([
-        { "name": "hire_stats", "description": "Get recruiting funnel totals" },
-        { "name": "req_create", "description": "Create a new job requisition" },
-        { "name": "req_list", "description": "List open job requisitions" },
-        { "name": "candidate_create", "description": "Add candidate to recruitment pipeline" },
-        { "name": "candidate_get", "description": "Get candidate details and scorecard average" },
-        { "name": "candidate_list", "description": "List candidates filtered by stage" },
-        { "name": "candidate_advance", "description": "Advance candidate along recruiting pipeline" },
-        { "name": "candidate_hire", "description": "Hire candidate and trigger cross-fleet onboarding cascade" },
-        { "name": "scorecard_add", "description": "Add interviewer evaluation scorecard" }
-    ]);
     println!(
         "{}",
-        serde_json::to_string_pretty(&catalog).unwrap_or_default()
+        serde_json::to_string_pretty(&hirecraft_core::tools::tools()).unwrap_or_default()
     );
 }
 
@@ -331,10 +320,7 @@ fn run_mcp_server(service: HireService) -> Result<(), Box<dyn std::error::Error>
                     "jsonrpc": "2.0",
                     "id": id,
                     "result": {
-                        "tools": [
-                            { "name": "hire_stats", "description": "Get recruiting totals", "inputSchema": { "type": "object" } },
-                            { "name": "candidate_list", "description": "List candidates", "inputSchema": { "type": "object" } }
-                        ]
+                        "tools": hirecraft_core::tools::tools()
                     }
                 });
                 writeln!(stdout, "{}", serde_json::to_string(&resp)?)?;
@@ -346,25 +332,23 @@ fn run_mcp_server(service: HireService) -> Result<(), Box<dyn std::error::Error>
                     .and_then(|p| p.get("name"))
                     .and_then(|n| n.as_str())
                     .unwrap_or("");
-                let result_json = match tool_name {
-                    "hire_stats" => {
-                        let st = service.store().stats().map_err(|e| e.to_string())?;
-                        json!(st)
-                    }
-                    "candidate_list" => {
-                        let cands = service
-                            .store()
-                            .list_candidates(None)
-                            .map_err(|e| e.to_string())?;
-                        json!(cands)
-                    }
-                    _ => json!({ "status": "unknown tool" }),
+                let args = req
+                    .get("params")
+                    .and_then(|p| p.get("arguments"))
+                    .cloned()
+                    .unwrap_or_else(|| json!({}));
+                // One table for the MCP server, the window and the chat.
+                let (text, is_error) = match hirecraft_core::tools::call(&service, tool_name, &args)
+                {
+                    Ok(v) => (serde_json::to_string_pretty(&v)?, false),
+                    Err(e) => (e, true),
                 };
                 let resp = json!({
                     "jsonrpc": "2.0",
                     "id": id,
                     "result": {
-                        "content": [{ "type": "text", "text": serde_json::to_string_pretty(&result_json)? }]
+                        "content": [{ "type": "text", "text": text }],
+                        "isError": is_error
                     }
                 });
                 writeln!(stdout, "{}", serde_json::to_string(&resp)?)?;

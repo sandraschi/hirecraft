@@ -80,6 +80,8 @@ pub fn run_smoke_checks() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+pub mod suite;
+
 pub struct HireCraftApp {
     service: HireService,
     reqs: Vec<JobRequisition>,
@@ -109,6 +111,9 @@ pub struct HireCraftApp {
     salary: String,
     show_kanban: bool,
     show_forms: bool,
+    /// On the suite shell: no own header and toggle row (the shell has the
+    /// rail, the menus and the status bar).
+    suite: bool,
 }
 
 type HireApp = HireCraftApp;
@@ -166,6 +171,7 @@ impl HireCraftApp {
             salary: "42000".into(),
             show_kanban: true,
             show_forms: false,
+            suite: false,
         };
         app.refresh();
         app
@@ -472,7 +478,8 @@ impl eframe::App for HireApp {
 impl HireApp {
     fn render_body(&mut self, ui: &mut egui::Ui, standalone: bool) {
         let accent = tokens(self.dark).accent;
-        ui.horizontal(|ui| {
+        if !self.suite {
+            ui.horizontal(|ui| {
             ui.heading(RichText::new("HireCraft").strong().color(accent));
             ui.separator();
             ui.label("Open a requisition, add a candidate, score them, then hire. Demo people are labelled DEMO.");
@@ -486,6 +493,7 @@ impl HireApp {
                 });
             }
         });
+        }
         if !self.notice.is_empty() {
             ui.label(RichText::new(&self.notice).color(accent));
         }
@@ -523,31 +531,33 @@ impl HireApp {
             );
         });
         ui.add_space(4.0);
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .selectable_label(self.show_kanban, "Pipeline Board")
-                .clicked()
-            {
-                self.show_kanban = true;
-            }
-            if ui
-                .selectable_label(!self.show_kanban, "Candidates Table")
-                .clicked()
-            {
-                self.show_kanban = false;
-            }
+        if !self.suite {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .selectable_label(self.show_kanban, "Pipeline Board")
+                    .clicked()
+                {
+                    self.show_kanban = true;
+                }
+                if ui
+                    .selectable_label(!self.show_kanban, "Candidates Table")
+                    .clicked()
+                {
+                    self.show_kanban = false;
+                }
+                ui.separator();
+                if ui
+                    .selectable_label(self.show_forms, "+ New Req / Candidate")
+                    .clicked()
+                {
+                    self.show_forms = !self.show_forms;
+                }
+                if ui.button("Load Northwind demo").clicked() {
+                    self.load_demo();
+                }
+            });
             ui.separator();
-            if ui
-                .selectable_label(self.show_forms, "+ New Req / Candidate")
-                .clicked()
-            {
-                self.show_forms = !self.show_forms;
-            }
-            if ui.button("Load Northwind demo").clicked() {
-                self.load_demo();
-            }
-        });
-        ui.separator();
+        }
         ui.columns(2, |cols| {
             cols[0].vertical(|ui| {
                 if self.show_forms || self.candidates.is_empty() {
