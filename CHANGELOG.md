@@ -5,6 +5,14 @@ All notable changes to `hirecraft` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.2.1 - 2026-12-31
+
+- Fixed: The programs start on a Windows without the Visual C++ runtime. Before, they needed `VCRUNTIME140.dll` and did not start on a fresh Windows.
+- Fixed: No black console window beside the app.
+- Shared window library updated to craft-biz v0.3.13: clickable groups in the side bar, warning and error text that is readable on every skin, and AI keys kept in the system credential store instead of a plain text file.
+- HireCraft uses the shared craft window: side bar with board and candidate table, menus, Help Center, command palette, skins and a chat; hiring from the chat waits for your confirmation. `--classic` opens the earlier window.
+- MCP server: all nine tools are listed with their arguments. Before, two were listed, and a call to an unknown tool reported success.
+
 ## 0.2.0 - 2026-12-22
 
 - Fixed: headings in the standalone window showed as empty boxes, because the window never loaded the shared fonts.
